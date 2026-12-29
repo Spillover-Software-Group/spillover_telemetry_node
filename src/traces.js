@@ -1,3 +1,5 @@
+import { redactDeep } from "./redact.js";
+
 // Traces go to the OTLP endpoint, which on the platform is the host's collector, forwarding to
 // X-Ray. Nothing OpenTelemetry is imported until this runs, so a process with no endpoint loads none
 // of it.
@@ -71,11 +73,21 @@ function onlyCallsInsideWork(exporter, api, ExportResultCode) {
         resultCallback({ code: ExportResultCode.SUCCESS });
         return;
       }
+      kept.forEach(redactSpan);
       exporter.export(kept, resultCallback);
     },
     forceFlush: () => exporter.forceFlush(),
     shutdown: () => exporter.shutdown(),
   };
+}
+
+// The instrumentations record a request's address in full, incoming and outgoing. Each has its own way
+// to hide a parameter by name, or none, so what leaves is cut here, where every span passes.
+function redactSpan(span) {
+  delete span.attributes["url.query"];
+  redactDeep(span.attributes);
+  redactDeep(span.status);
+  redactDeep(span.events);
 }
 
 // node-redis's arguments are the keys and values themselves (an order's idempotency key, a PosHub

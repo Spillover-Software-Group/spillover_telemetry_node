@@ -90,3 +90,12 @@ export function sentryEvents(requests) {
       return events;
     });
 }
+
+// The spans a fixture's process exported, read from the OTLP requests the collector stand-in got.
+export function exportedSpans(requests) {
+  return requests
+    .filter(({ path }) => path === "/v1/traces")
+    .flatMap(({ body }) => JSON.parse(body).resourceSpans)
+    .flatMap(({ scopeSpans }) => scopeSpans)
+    .flatMap(({ spans: batch }) => batch);
+}
