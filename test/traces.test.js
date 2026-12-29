@@ -1,22 +1,17 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 
-import { recordingServer, runFixture } from "./helpers/process.js";
+import {
+  exportedSpans,
+  recordingServer,
+  runFixture,
+} from "./helpers/process.js";
 
 let collector;
 let target;
 let spans;
 let output;
 let dependencySpans;
-
-// The spans a fixture's process exported, read from the OTLP requests the collector stand-in got.
-function exportedSpans(requests) {
-  return requests
-    .filter(({ path }) => path === "/v1/traces")
-    .flatMap(({ body }) => JSON.parse(body).resourceSpans)
-    .flatMap(({ scopeSpans }) => scopeSpans)
-    .flatMap(({ spans: batch }) => batch);
-}
 
 before(async () => {
   collector = await recordingServer();

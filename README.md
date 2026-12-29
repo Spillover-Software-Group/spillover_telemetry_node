@@ -11,7 +11,7 @@ loaded.
 ## Installing it
 
 ```json
-"@spillover/telemetry": "github:Spillover-Software-Group/spillover_telemetry_node#v0.1.6"
+"@spillover/telemetry": "github:Spillover-Software-Group/spillover_telemetry_node#v0.1.8"
 ```
 
 Pinned to a tag. Then start the process through it, so it is set up before the application's first
@@ -49,6 +49,15 @@ included, since Sentry records each console call as one. A connection string rea
 paths nobody chose, such as Node's warning when a library parses a multi-host URL with `url.parse`.
 `redactCredentials(text)` is the same function, for an application's own use.
 
+**An address reaches Sentry and the collector without its query or fragment.** What stays is the
+scheme, the host and the path, of incoming and outgoing requests alike, and of an address quoted in
+an error's message, a console call or any other text of an event or a span. In such a text an address
+starts with `http`, `https`, `ws` or `wss` and ends at the first space, so a query quoted with a bare
+space in it is cut only that far, and a path quoted without its host is left as it is. No parameter is
+kept by name. What an error or a trace should be found by is
+said on purpose, with `tagRequest`, `captureError`'s `tags` or `startRequest`'s annotations. The log
+is not cut: its lines keep the addresses the application writes.
+
 **Metrics.** One CloudWatch Embedded Metric Format document a minute, a whole line on stdout, in
 namespace `CLOUDWATCH_METRICS_NAMESPACE`, with the dimensions `App`, `Environment` and `Role`.
 The shape is exactly the gem's. A process reports only if it calls `startMetrics()`: the
@@ -78,6 +87,8 @@ gem's name and meaning.
 **Errors.** Sentry, errors only (no sample rate, `sendDefaultPii: false`), with the
 environment and the release (`KAMAL_VERSION`). Of a request, an error keeps the method, the URL
 without its query and the `User-Agent` value, and nothing else: no cookie, no body, no other header.
+Of a request the process made before the error, its breadcrumb keeps the method, the address up to
+the query and the status.
 
 **Sentry is for defects, not for a platform saying no.** A job that fails because a platform
 refused (the application's own classified error, retriable or not, auth or not) is counted in
@@ -113,7 +124,8 @@ and no metrics or logs pipeline. A call to Redis, Mongo or another service is tr
 request or a job, so a worker's own polling is not a trace a second; a call span with nothing above
 it, such as node-redis's connect, which its instrumentation cannot be told to skip, is left out of
 the export. A node-redis command's span records the command's name and none of its arguments, which
-are the keys and values themselves. A request for one of `TRACES_IGNORED_PATHS` (by
+are the keys and values themselves. An HTTP span has no `url.query`, and its `url.full` ends before
+the query. A request for one of `TRACES_IGNORED_PATHS` (by
 default `/health`) is not traced: a health check, or a transport's own polling. The sampler is the SDK's, so
 `OTEL_TRACES_SAMPLER` and `OTEL_TRACES_SAMPLER_ARG` work as documented.
 
